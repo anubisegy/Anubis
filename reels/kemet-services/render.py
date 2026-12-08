@@ -17,7 +17,7 @@ HERE = Path(__file__).parent
 FF = imageio_ffmpeg.get_ffmpeg_exe()
 URL = os.environ.get("FILM_URL", "http://localhost:8767/index.html")
 W, H = 1080, 1920  # reel 9:16; 1920x1080 for 16:9, 1080x1350 for 4:5
-FPS, T, SUB = 60, 12.0, 4
+FPS, T, SUB = 60, 30.0, 6
 SHUTTER = 0.5  # fraction of the frame interval the subframes cover (0.5 = 180 deg film look, 1.0 = smeary)
 CUTS = []      # hard-cut times (s): subframes never straddle a cut (no double exposure on the cut frame)
 ARGS = ["--autoplay-policy=no-user-gesture-required"]
@@ -141,11 +141,36 @@ def pops(path=None):
     for f in flashes: print("  frame", f[0], "t", f[1], "diff", f[2], "n-1 vs n+1", f[3])
 
 
+async def chunk(a, b):
+    sub = HERE / "sub"; sub.mkdir(exist_ok=True)
+    offs = [(j - (SUB - 1) / 2) * SHUTTER / (FPS * SUB) for j in range(SUB)]
+    async with async_playwright() as p:
+        br, pg, errs = await open_page(p)
+        for i in range(a, b):
+            for j, o in enumerate(offs):
+                t = min(T - 1e-3, max(0.0, i / FPS + o))
+                await shot(pg, t, sub / f"s_{i * SUB + j:05d}.jpg", "jpeg")
+            if i % 120 == 0: print(f"frame {i} ({a}-{b})", flush=True)
+        await br.close()
+    print("chunk done", a, b, flush=True)
+
+
+def encode():
+    sub = HERE / "sub"; (HERE / "out").mkdir(exist_ok=True)
+    n = len(list(sub.glob("s_*.jpg"))); assert n == int(round(T * FPS)) * SUB, f"missing subframes: {n}"
+    subprocess.run([FF, "-v", "error", "-y", "-framerate", str(FPS * SUB), "-i", str(sub / "s_%05d.jpg"),
+                    "-vf", f"tmix=frames={SUB},select='eq(mod(n\\,{SUB})\\,{SUB - 1})',setpts=N/{FPS}/TB", "-r", str(FPS),
+                    "-c:v", "libx264", "-crf", "14", "-preset", "slow", "-pix_fmt", "yuv420p", str(HERE / "out/video.mp4")], check=True)
+    print("video ->", HERE / "out/video.mp4")
+
+
 if __name__ == "__main__":
     cmd = sys.argv[1]
     if cmd == "probe": asyncio.run(probe([float(x) for x in sys.argv[2:]]))
-    elif cmd == "beats": asyncio.run(probe([b * 0.5 + 0.3 for b in range(24)], "beats.png", cols=9))
+    elif cmd == "beats": asyncio.run(probe([b * 0.5 + 0.3 for b in range(60)], "beats.png", cols=10))
     elif cmd == "draft": asyncio.run(draft())
     elif cmd == "full": asyncio.run(full())
     elif cmd == "pops": pops()
     elif cmd == "loop": loop_check()
+    elif cmd == "chunk": asyncio.run(chunk(int(sys.argv[2]), int(sys.argv[3])))
+    elif cmd == "encode": encode()

@@ -1,165 +1,258 @@
 <!doctype html>
-<html lang="de"><head><meta charset="utf-8"><title>KEMET reel</title>
+<html lang="de"><head><meta charset="utf-8"><title>KEMET reel v2 (30 s)</title>
 <style>
 @font-face{font-family:'Manrope';src:url(assets/fonts/manrope-800.woff2) format('woff2');font-weight:200 800;font-display:block}
 @font-face{font-family:'Inter';src:url(assets/fonts/inter-500.woff2) format('woff2');font-weight:100 900;font-display:block}
 html,body{margin:0;background:#000}
 #stage{position:relative;width:1080px;height:1920px;overflow:hidden;background:#06131F;font-family:'Manrope',sans-serif;color:#F4EFE6;-webkit-font-smoothing:antialiased}
 #stage *{box-sizing:border-box}
-.abs{position:absolute}
-.line{position:absolute;left:0;right:0;text-align:center;overflow:hidden;line-height:1.18}
-.line>span{display:inline-block;will-change:transform}
+.L{position:absolute;inset:0;overflow:hidden}
+.ab{position:absolute}
+.ln{position:absolute;left:0;right:0;text-align:center;overflow:hidden;line-height:1.2;padding-bottom:.06em}
+.ln>span{display:inline-block}
 .h{font-weight:800;letter-spacing:-0.02em}
+.caps{font:700 34px Manrope;letter-spacing:.32em;color:#C8A35A}
 #hud{position:fixed;left:8px;top:8px;font:14px monospace;color:#fff;z-index:999}
 </style></head>
-<body>
-<div id="stage">
-  <!-- L1 hook -->
-  <div id="hook" class="abs" style="inset:0;z-index:2">
-    <div class="line h" style="top:700px;font-size:124px"><span id="w0">Persönlich.</span></div>
-    <div class="line h" style="top:850px;font-size:124px"><span id="w1">Zuverlässig.</span></div>
-    <div class="line h" style="top:1000px;font-size:124px;color:#C8A35A"><span id="w2">Sauber.</span></div>
-    <div id="blade" class="abs" style="background:#C8A35A;z-index:3"></div>
-  </div>
-  <!-- L2 gold flood + claim -->
-  <div id="flood" class="abs" style="background:#C8A35A;border-radius:50%;z-index:4"></div>
-  <div id="claim" class="abs" style="inset:0;z-index:5;color:#06131F;visibility:hidden">
-    <div class="line h" style="top:820px;font-size:92px"><span id="c0">Gebäudereinigung</span></div>
-    <div class="line" style="top:950px;font-size:56px;font-weight:600"><span id="c1">in Jena</span> <span id="c2">und Umgebung</span></div>
-  </div>
-  <!-- L3 services -->
-  <div id="svc" class="abs" style="inset:0;z-index:6;background:#06131F;clip-path:inset(0 0 100% 0)">
-    <div class="abs" id="svcHead" style="left:0;right:0;top:330px;text-align:center;font:700 34px Manrope;letter-spacing:.32em;color:#C8A35A">UNSERE LEISTUNGEN</div>
-    <div id="cam" class="abs" style="left:0;top:0;width:1080px;height:1920px"><div id="list" class="abs" style="left:0;top:0;width:1080px"></div></div>
-    <div class="abs" id="count" style="left:0;right:0;top:1500px;text-align:center;font:600 34px Inter;letter-spacing:.12em;color:rgba(244,239,230,.55)"></div>
-  </div>
-  <div id="blade2" class="abs" style="left:-20px;width:1120px;height:26px;background:#C8A35A;border-radius:13px;z-index:7;visibility:hidden"></div>
-  <!-- L4 end card -->
-  <div id="end" class="abs" style="inset:0;z-index:8;background:#06131F;clip-path:inset(100% 0 0 0)">
-    <div id="endIn" class="abs" style="inset:0">
-      <div class="line h" style="top:640px;font-size:190px;letter-spacing:.06em;color:#C8A35A"><span id="e0">KEMET</span></div>
-      <div class="line" style="top:880px;font-size:50px;font-weight:600"><span id="e1">Gebäudereinigung Jena</span></div>
-      <div id="eLine" class="abs" style="left:440px;width:200px;top:990px;height:5px;background:#C8A35A;border-radius:3px"></div>
-      <div class="line" style="top:1040px;font:500 42px Inter;color:rgba(244,239,230,.8)"><span id="e2">Persönlich. Zuverlässig. Sauber.</span></div>
-      <div id="cta" class="abs" style="left:240px;width:600px;top:1230px;height:120px;border-radius:60px;background:#C8A35A;color:#06131F;display:flex;align-items:center;justify-content:center;font:800 50px Manrope">Angebot anfragen</div>
-      <div class="line" style="top:1385px;font:600 50px Inter;letter-spacing:.01em"><span id="e3">kemetservices.de</span></div>
-    </div>
-  </div>
-</div>
-<div id="hud"></div>
+<body><div id="stage"></div><div id="hud"></div>
 <script>
-const W = 1080, H = 1920, T = 12, GOLD = '#C8A35A';
-const $ = id => document.getElementById(id);
+// ===================== constants & helpers =====================
+const W = 1080, H = 1920, T = 30, G = '#C8A35A', NAVY = '#06131F', INK = '#F4EFE6';
 const cl = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const lerp = (a, b, t) => a + (b - a) * t;
 const io = t => { t = cl(t); return t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; };
 const out = t => { t = cl(t); return 1 - Math.pow(1 - t, 3); };
-const inn = t => { t = cl(t); return t * t * t; };
-// closed-form spring step response, stiffness k, damping d (mass 1)
-function sp(t, k = 170, d = 26) {
+function sp(t, k = 170, d = 26) {               // closed-form spring step response (mass 1)
   if (t <= 0) return 0;
   const w = Math.sqrt(k), z = d / (2 * w);
   if (z < 1) { const wd = w * Math.sqrt(1 - z * z); return 1 - Math.exp(-z * w * t) * (Math.cos(wd * t) + z * w / wd * Math.sin(wd * t)); }
   return 1 - Math.exp(-w * t) * (1 + w * t);
 }
-const SNAP = [320, 30], CAM = [170, 26], HEAVY = [120, 24];
-const rise = (el, t0, t, spr = SNAP, dy = 1.05) => { const p = sp(t - t0, ...spr); el.style.transform = `translateY(${(1 - p) * dy * 100}%)`; return p; };
-
-// services (source: kemetservices.de, kemet-social-reels skill)
-const S = [
-  ['Ferienwohnung', 'Endreinigung + Wäsche', '<circle cx="8" cy="12" r="4.2"/><path d="M12.2 12H21.5M17.5 12v3.2M20.5 12v2.4"/>'],
-  ['Büro & Praxis', 'Unterhaltsreinigung', '<rect x="3" y="7.5" width="18" height="12.5" rx="2"/><path d="M9 7.5V5.2h6v2.3M3 13h18"/>'],
-  ['Wohnungen', 'Wohnungsreinigung', '<path d="M3 11.2 12 4l9 7.2"/><path d="M5.5 9.6V20h13V9.6"/><path d="M10.2 20v-5.2h3.6V20"/>'],
-  ['Fenster & Glas', 'Glasreinigung', '<rect x="4.5" y="3" width="15" height="18" rx="1.2"/><path d="M12 3v18M4.5 12h15M7.2 8.6l2.6-2.6"/>'],
-  ['Sonderreinigung', 'nach Absprache', '<path d="M12 3c0 5.2 3.8 9 9 9-5.2 0-9 3.8-9 9 0-5.2-3.8-9-9-9 5.2 0 9-3.8 9-9z"/>'],
-];
-const ROW = 300, SV0 = 4.0, SVD = 1.0; // first service at 4.0, one every 2 beats
-const list = $('list');
-S.forEach(([a, b, ic], i) => {
-  const r = document.createElement('div');
-  r.className = 'abs'; r.id = 'row' + i;
-  r.style.cssText = `left:110px;top:${960 - 90 + i * ROW}px;height:180px;width:880px;display:flex;align-items:center;gap:46px`;
-  r.innerHTML = `<div style="width:170px;height:170px;border-radius:50%;border:4px solid ${GOLD};display:flex;align-items:center;justify-content:center;flex:none">
-      <svg width="92" height="92" viewBox="0 0 24 24" fill="none" stroke="${GOLD}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" id="ic${i}">${ic}</svg></div>
-    <div><div class="h" style="font-size:76px;line-height:1.05">${a}</div><div style="font:500 40px Inter;color:rgba(244,239,230,.7);margin-top:10px">${b}</div></div>`;
-  list.appendChild(r);
-});
-// make icon paths drawable
-const icPaths = S.map((_, i) => [...$('ic' + i).querySelectorAll('path,circle,rect')]);
-icPaths.flat().forEach(p => { p.setAttribute('pathLength', '1'); p.style.strokeDasharray = '1 1'; });
-
+const SNAP = [320, 30], CAM = [170, 26], HEAVY = [120, 24], SOFT = [180, 20];
+function mulberry32(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+// grime = layered radial gradients (deterministic, vector, no image decode)
+function grime(seed, w, h, n = 34) {
+  const r = mulberry32(seed), L = [];
+  for (let i = 0; i < n; i++) {
+    const a = (0.10 + 0.22 * r()).toFixed(3), ew = 60 + r() * w * 0.45, eh = 40 + r() * h * 0.22;
+    L.push(`radial-gradient(ellipse ${ew.toFixed(0)}px ${eh.toFixed(0)}px at ${(r() * w).toFixed(0)}px ${(r() * h).toFixed(0)}px, rgba(128,112,84,${a}) 0%, rgba(128,112,84,0) 72%)`);
+  }
+  for (let i = 0; i < 7; i++) { const ang = (r() * 180).toFixed(0), p = (20 + r() * 60).toFixed(1); L.push(`linear-gradient(${ang}deg, transparent ${p}%, rgba(150,135,105,.09) ${(+p + 5).toFixed(1)}%, transparent ${(+p + 11).toFixed(1)}%)`); }
+  L.push('linear-gradient(rgba(74,68,54,.55),rgba(74,68,54,.55))');
+  return L.join(',');
+}
+const GR_HOOK = grime(11, W, H, 40), GR_GLASS = grime(5, 404, 484, 22);
+// masked text rise: returns the transform for a span
+const rise = (t0, t, spr = SNAP) => `transform:translateY(${((1 - sp(t - t0, ...spr)) * 108).toFixed(2)}%)`;
+const line = (top, size, txt, t0, t, extra = '', spr = SNAP) => `<div class="ln ${extra.includes('font:') ? '' : 'h'}" style="top:${top}px;font-size:${size}px;${extra}"><span style="${rise(t0, t, spr)}">${txt}</span></div>`;
+const blade = (x, y, w, h, rot = 0, op = 1, col = G) => `<div class="ab" style="left:${x - w / 2}px;top:${y - h / 2}px;width:${w}px;height:${h}px;border-radius:${Math.min(w, h) / 2}px;background:${col};transform:rotate(${rot}deg);opacity:${op};box-shadow:0 0 40px rgba(200,163,90,.35);z-index:40"></div>`;
+const draw = (t0, t, dur = .6) => `stroke-dasharray:1 1;stroke-dashoffset:${(1 - out((t - t0) / dur)).toFixed(4)}`;
+const svgOpen = (w, h, vb, sw = 5) => `<svg width="${w}" height="${h}" viewBox="${vb}" fill="none" stroke="${G}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" style="overflow:visible">`;
 const fx = (cx, cy) => Math.max(...[[0, 0], [W, 0], [0, H], [W, H]].map(([x, y]) => Math.hypot(x - cx, y - cy))) * 1.05;
+
+// ===================== S1 hook: Vorher -> Nachher (0 - 3.1) =====================
+const TAN = Math.tan(12 * Math.PI / 180);
+function S1(t) {
+  const X = lerp(-260, W + 260, io((t - 0.45) / 0.95));           // blade x at mid height
+  const xt = X + 960 * TAN, xb = X - 960 * TAN;
+  const exit = io((t - 2.6) / 0.5);
+  let h = `<div class="L" style="background:${NAVY};transform:translateY(${(-exit * H).toFixed(1)}px)">`;
+  // clean layer
+  h += `<div class="ln h" style="top:760px;font-size:176px;color:${G}"><span>Nachher.</span></div>`;
+  h += line(1010, 54, 'Das ist unser Job.', 1.62, t, `font:600 54px Inter;color:${INK}`);
+  // dirty layer, clipped to the right of the blade
+  const drift = 1 + 0.03 * io(t / 1.4);
+  h += `<div class="L" style="clip-path:polygon(${xt}px 0,${W + 400}px 0,${W + 400}px ${H}px,${xb}px ${H}px);background:${NAVY}">
+          <div class="ln h" style="top:760px;font-size:176px;color:rgba(244,239,230,.82);filter:blur(5px);transform:scale(${drift})"><span>Vorher.</span></div>
+          <div class="L" style="background:${GR_HOOK};transform:scale(${drift})"></div></div>`;
+  if (t > 0.4 && t < 1.45) h += blade(X, 960, 24, 2400, 12);
+  return h + '</div>';
+}
+
+// ===================== S2 tagline + dot (2.6 - 6.0) =====================
+function S2(t) {
+  const enter = io((t - 2.6) / 0.5);
+  let h = `<div class="L" style="background:${NAVY};transform:translateY(${((1 - enter) * H).toFixed(1)}px)">`;
+  ['Persönlich.', 'Zuverlässig.', 'Sauber.'].forEach((w, i) => h += `<div class="ln h" style="top:${700 + i * 150}px;font-size:124px;${i == 2 ? 'color:' + G : ''}"><span style="${rise(3.44 + i * .5, t)}">${w}</span></div>`);
+  const appear = sp(t - 3.05, ...SNAP), stretch = sp(t - 3.28, ...SNAP) * (1 - io((t - 5.05) / 0.45));
+  const ly = [860, 1010, 1160]; let y = 690;
+  y += (ly[0] - 690) * sp(t - 3.44, ...SNAP) + (ly[1] - ly[0]) * sp(t - 3.94, ...SNAP) + (ly[2] - ly[1]) * sp(t - 4.44, ...SNAP);
+  y += 15 * io((t - 5.05) / 0.45);
+  const pulse = t > 5.5 ? 1 + 0.35 * Math.sin(Math.PI * cl((t - 5.5) / 0.5)) : 1;   // anticipation before the drop
+  const bw = lerp(30, 720, stretch) * appear * (stretch < .02 ? pulse : 1), bh = lerp(30, 14, stretch) * appear * (stretch < .02 ? pulse : 1);
+  if (t < 6.05) h += `<div class="ab" style="left:${540 - bw / 2}px;top:${y - bh / 2}px;width:${bw}px;height:${bh}px;border-radius:${bh / 2}px;background:${G}"></div>`;
+  h += '</div>';
+  return `<div class="L" style="transform:scale(${1 + 0.02 * io((t - 3) / 3)})">${h}</div>`;
+}
+
+// ===================== S3 drop flood + claim (6.0 - 8.2) =====================
 const DOT = { x: 540, y: 1175 };
+function S3(t) {
+  const r = fx(DOT.x, DOT.y) * out((t - 6.0) / 0.34);
+  let h = `<div class="ab" style="left:${DOT.x - r}px;top:${DOT.y - r}px;width:${2 * r}px;height:${2 * r}px;border-radius:50%;background:${G}"></div>`;
+  h += `<div class="L" style="color:${NAVY};transform:scale(${1 + 0.03 * io((t - 6.3) / 1.6)})">`;
+  h += line(800, 94, 'Gebäudereinigung', 6.3, t);
+  h += `<div class="ln" style="top:935px;font:600 58px Manrope"><span style="${rise(6.55, t)}">in Jena</span> <span style="${rise(6.66, t)}">und Umgebung</span></div>`;
+  return h + '</div>';
+}
 
-window.seek = (t) => {
-  // ---------- L1 hook (0 - 2.5)
-  const hook = $('hook'); hook.style.visibility = t < 2.9 ? 'inherit' : 'hidden';
-  ['w0', 'w1', 'w2'].forEach((id, i) => rise($(id), 0.5 + i * 0.5 - 0.06, t));
-  // blade: dot (0-0.3) -> bar (0.3-0.5) -> steps under each line (0.5, 1.0, 1.5) -> dot (2.0-2.45)
-  const b = $('blade');
-  const appear = sp(t - 0.05, ...SNAP);
-  const stretch = sp(t - 0.28, ...SNAP) * (1 - io((t - 2.0) / 0.42));
-  const lineY = [860, 1010, 1160];
-  let y = 690;
-  y += (lineY[0] - 690) * sp(t - 0.44, ...SNAP) + (lineY[1] - lineY[0]) * sp(t - 0.94, ...SNAP) + (lineY[2] - lineY[1]) * sp(t - 1.44, ...SNAP);
-  y += (DOT.y - lineY[2]) * io((t - 2.0) / 0.42);
-  const bw = lerp(28, 720, stretch) * appear, bh = lerp(28, 14, stretch) * appear;
-  b.style.cssText += `;left:${540 - bw / 2}px;top:${y - bh / 2}px;width:${bw}px;height:${bh}px;border-radius:${bh / 2}px;visibility:${t < 2.6 ? 'inherit' : 'hidden'}`;
-  // hook camera drift (keeps it alive)
-  hook.style.transform = `scale(${1 + 0.02 * io(t / 2.5)})`;
-
-  // ---------- L2 flood at the drop (2.5)
-  const fr = fx(DOT.x, DOT.y) * out((t - 2.5) / 0.34);
-  const f = $('flood');
-  const on = t >= 2.5 && t < 4.3;
-  f.style.cssText += `;visibility:${on ? 'inherit' : 'hidden'};left:${DOT.x - fr}px;top:${DOT.y - fr}px;width:${2 * fr}px;height:${2 * fr}px`;
-  const c = $('claim'); c.style.visibility = (t >= 2.7 && t < 4.3) ? 'inherit' : 'hidden';
-  rise($('c0'), 2.8, t); rise($('c1'), 3.05, t); rise($('c2'), 3.16, t);
-  c.style.transform = `scale(${1 + 0.025 * io((t - 2.8) / 1.5)})`;
-
-  // ---------- L3 services: navy wipe top -> bottom (3.75 - 4.2) with the gold blade on its edge
-  const wp = io((t - 3.72) / 0.46);
-  $('svc').style.clipPath = `inset(0 0 ${100 - wp * 100}% 0)`;
-  const b2 = $('blade2');
-  // exit sweep (9.0 - 9.45): blade rises from the bottom and reveals the end card
-  const ep = io((t - 9.0) / 0.45);
-  if (t >= 3.72 && t < 4.2) { b2.style.visibility = 'inherit'; b2.style.top = (wp * (H + 26) - 26) + 'px'; }
-  else if (t >= 9.0 && t < 9.47) { b2.style.visibility = 'inherit'; b2.style.top = (H - ep * (H + 26)) + 'px'; }
-  else b2.style.visibility = 'hidden';
-  // camera steps: one service per 2 beats
-  let k = 0; for (let i = 1; i < S.length; i++) k += sp(t - (SV0 + i * SVD - 0.04), ...CAM);
-  const punch = Array.from({ length: S.length }, (_, i) => { const d = t - (SV0 + i * SVD); return d > 0 ? 0.012 * Math.exp(-d * 6) : 0; }).reduce((a, b) => a + b, 0);
-  $('cam').style.transform = `translateY(${-k * ROW}px) scale(${1 + punch})`;
-  $('cam').style.transformOrigin = `540px ${960 + k * ROW}px`;
-  S.forEach((_, i) => {
-    const d = Math.abs(i - k);
-    // active row full, neighbours faint, the rest gone (keeps header and counter clear)
-    $('row' + i).style.opacity = (d < 1 ? 1 - 0.82 * d : 0.18 * cl(2 - d)).toFixed(3);
-    const tin = SV0 + i * SVD - 0.1;
-    icPaths[i].forEach((p, j) => { p.style.strokeDashoffset = (1 - out((t - tin - j * 0.06) / 0.5)).toFixed(4); });
+// ===================== S4 services (8.0 - 20.5), one every 5 beats =====================
+const SB = 8.0, SD = 2.5;
+const SV = [
+  ['Ferienwohnung', 'Endreinigung + Wäsche', door],
+  ['Büro & Praxis', 'Unterhaltsreinigung', office],
+  ['Wohnungen', 'Wohnungsreinigung', house],
+  ['Fenster & Glas', 'Glasreinigung', glass],
+  ['Sonderreinigung', 'nach Absprache', star],
+];
+function door(lt) {                                       // the door opens onto gold light
+  const p = sp(lt - 0.45, ...HEAVY);
+  let h = `<div class="ab" style="left:130px;top:30px;width:260px;height:440px;background:linear-gradient(${G},#E2C78E);border-radius:6px;opacity:${(0.25 + 0.75 * p).toFixed(3)}"></div>`;
+  h += `<div class="ab" style="left:-60px;top:470px;width:640px;height:90px;background:radial-gradient(ellipse 320px 45px at 320px 0px, rgba(200,163,90,${(0.45 * p).toFixed(3)}), rgba(200,163,90,0) 70%)"></div>`;
+  h += `<div class="ab" style="left:122px;top:22px;width:276px;height:456px;border:7px solid ${G};border-radius:10px"></div>`;
+  h += `<div class="ab" style="left:130px;top:30px;width:260px;height:440px;perspective:1400px"><div style="position:absolute;inset:0;transform-origin:0 50%;transform:rotateY(${(-78 * p).toFixed(2)}deg);background:#0B2232;border:5px solid ${G};border-radius:6px">
+         <div style="position:absolute;right:26px;top:212px;width:26px;height:26px;border-radius:50%;background:${G}"></div>
+         <div style="position:absolute;left:30px;right:30px;top:40px;height:150px;border:3px solid rgba(200,163,90,.45);border-radius:4px"></div>
+         <div style="position:absolute;left:30px;right:30px;top:270px;height:130px;border:3px solid rgba(200,163,90,.45);border-radius:4px"></div></div></div>`;
+  const q = sp(lt - 1.0, ...SNAP);
+  h += `<div class="ab" style="left:60px;top:505px;width:400px;height:66px;border-radius:33px;border:3px solid ${G};display:flex;align-items:center;justify-content:center;font:600 32px Inter;color:${INK};opacity:${cl(q * 1.3).toFixed(3)};transform:translateY(${((1 - q) * 30).toFixed(1)}px)">Check-out &rarr; Check-in</div>`;
+  return h;
+}
+function office(lt) {                                     // desks cleaned along a diagonal sweep
+  let h = '';
+  const ox = 26, oy = 110, S = 96, GAP = 28;
+  for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) {
+    const ct = 0.35 + 0.075 * (r + c), p = sp(lt - ct, ...SNAP), x = ox + c * (S + GAP), y = oy + r * (S + GAP);
+    h += `<div class="ab" style="left:${x}px;top:${y}px;width:${S}px;height:${S}px;transform:scale(${(0.9 + 0.1 * p).toFixed(3)})">
+      <div style="position:absolute;inset:0;border-radius:16px;background:rgba(128,112,84,${(0.45 * (1 - p)).toFixed(3)});border:3px solid rgba(244,239,230,${(0.14 * (1 - p)).toFixed(3)})"></div>
+      <div style="position:absolute;inset:0;border-radius:16px;border:4px solid ${G};opacity:${p.toFixed(3)}"></div>
+      ${svgOpen(S, S, '0 0 24 24', 2.2)}<path pathLength="1" d="M7 12.5l3.2 3.2L17 9" style="${draw(ct + 0.05, lt, .35)}"/></svg></div>`;
+  }
+  const d = (lt - 0.35) / 0.075;                            // diagonal blade in tile-diagonal units
+  if (lt > 0.2 && lt < 1.15) { const cx = ox + (d + 0.5) * (S + GAP) * 0.5 + 40, cy = oy + (d + 0.5) * (S + GAP) * 0.5 + 40; h += blade(cx, cy, 16, 760, 45, cl((1.15 - lt) * 4)); }
+  return `<div class="ab" style="left:0;top:0;width:520px;height:560px;overflow:hidden">${h}</div>`;
+}
+function house(lt) {                                      // outline draws, windows light up
+  let h = svgOpen(520, 560, '0 0 520 560', 7);
+  h += `<path pathLength="1" d="M50 270 L260 90 L470 270" style="${draw(0.1, lt, .55)}"/>`;
+  h += `<path pathLength="1" d="M95 235 V500 H425 V235" style="${draw(0.3, lt, .6)}"/>`;
+  h += `<path pathLength="1" d="M232 500 V405 H288 V500" style="${draw(0.6, lt, .3)}"/>`;
+  h += `<path pathLength="1" d="M360 160 V105 H400 V196" style="${draw(0.45, lt, .3)}"/>`;
+  h += '</svg>';
+  const win = [[140, 285], [232, 285], [324, 285], [140, 395], [324, 395]];
+  win.forEach(([x, y], k) => {
+    const p = sp(lt - (0.9 + 0.12 * k), ...SNAP);
+    h += `<div class="ab" style="left:${x}px;top:${y}px;width:56px;height:56px;border-radius:8px;border:4px solid ${G};background:rgba(226,199,142,${(0.95 * p).toFixed(3)});box-shadow:0 0 ${(36 * p).toFixed(1)}px rgba(200,163,90,${(0.55 * p).toFixed(3)});opacity:${out((lt - 0.7) / .3).toFixed(3)}"></div>`;
   });
-  const idx = Math.round(k);
-  $('count').textContent = `0${idx + 1} / 0${S.length}`;
-  $('svcHead').style.opacity = out((t - 4.1) / 0.3);
+  return h;
+}
+function glass(lt) {                                      // squeegee clears the pane top to bottom
+  const p = io((lt - 0.3) / 1.0), gy = p * 484;
+  let h = `<div class="ab" style="left:58px;top:38px;width:404px;height:484px;overflow:hidden;border-radius:4px;background:linear-gradient(#0F2A3D,#1E4A66)">
+     <div class="ab" style="left:240px;top:70px;width:110px;height:110px;border-radius:50%;background:${G};box-shadow:0 0 60px rgba(200,163,90,.6)"></div>
+     <div class="ab" style="left:-40px;top:360px;width:500px;height:160px;border-radius:50%;background:#0B2232"></div>
+     <div class="ab" style="left:0;top:0;width:404px;height:484px;background:${GR_GLASS};clip-path:inset(${gy.toFixed(1)}px 0 0 0)"></div>`;
+  const g = (lt - 1.45) / 0.5;                              // glint after the clean
+  if (g > 0 && g < 1) h += `<div class="ab" style="left:${(-200 + 700 * io(g)).toFixed(1)}px;top:-100px;width:70px;height:700px;transform:rotate(25deg);background:linear-gradient(90deg,rgba(255,240,205,0),rgba(255,240,205,.45),rgba(255,240,205,0))"></div>`;
+  h += '</div>';
+  h += `<div class="ab" style="left:50px;top:30px;width:420px;height:500px;border:8px solid ${G};border-radius:8px"></div>
+        <div class="ab" style="left:257px;top:30px;width:6px;height:500px;background:${G}"></div>
+        <div class="ab" style="left:50px;top:277px;width:420px;height:6px;background:${G}"></div>`;
+  if (lt > 0.2 && lt < 1.4) h += blade(260, 38 + gy, 470, 22, 0, cl((1.4 - lt) * 5));
+  return h;
+}
+function star(lt) {                                       // a sparkle forms, turns, flashes rays
+  const s = sp(lt - 0.15, ...SOFT), rot = 45 * sp(lt - 0.8, ...CAM), fill = out((lt - 0.75) / 0.3);
+  let h = `<div class="ab" style="left:60px;top:40px;width:400px;height:400px;transform:rotate(${rot.toFixed(2)}deg) scale(${(0.6 + 0.4 * s).toFixed(3)})">${svgOpen(400, 400, '0 0 24 24', 0.55)}
+    <path pathLength="1" d="M12 1.5c0 6 4.5 10.5 10.5 10.5-6 0-10.5 4.5-10.5 10.5 0-6-4.5-10.5-10.5-10.5 6 0 10.5-4.5 10.5-10.5z" fill="rgba(200,163,90,${fill.toFixed(3)})" style="${draw(0.15, lt, .6)}"/></svg></div>`;
+  const rp = out((lt - 0.85) / 0.6), ro = 1 - cl((lt - 1.2) / 0.5);
+  if (lt > 0.85) for (let k = 0; k < 8; k++) {
+    const a = k * Math.PI / 4 + Math.PI / 8, r1 = 230 + 40 * rp, r2 = r1 + 80 * rp;
+    h += `<svg class="ab" style="left:0;top:0" width="520" height="480" viewBox="0 0 520 480" style="overflow:visible"><line x1="${260 + Math.cos(a) * r1}" y1="${240 + Math.sin(a) * r1}" x2="${260 + Math.cos(a) * r2}" y2="${240 + Math.sin(a) * r2}" stroke="${G}" stroke-width="6" stroke-linecap="round" opacity="${ro.toFixed(3)}"/></svg>`;
+  }
+  return h;
+}
+function svcScene(i, t) {
+  const lt = t - (SB + i * SD), [name, sub, art] = SV[i];
+  let h = `<div class="L" style="background:${NAVY}">`;
+  h += `<div class="ab" style="left:280px;top:500px;width:520px;height:580px;transform:scale(${(1 + 0.025 * io(lt / SD)).toFixed(4)})">${art(lt)}</div>`;
+  h += line(1220, 96, name, SB + i * SD + 0.12, t);
+  h += line(1350, 46, sub, SB + i * SD + 0.26, t, `font:500 46px Inter;color:rgba(244,239,230,.72)`);
+  return h + '</div>';
+}
+function S4(t) {
+  const wp = io((t - 7.72) / 0.46);                         // navy wipe from S3, gold blade on its edge
+  let h = `<div class="L" style="clip-path:inset(0 0 ${(100 - wp * 100).toFixed(2)}% 0)">`;
+  let cur = cl(Math.floor((t - SB) / SD), 0, 4);
+  h += svcScene(cur, t);
+  // horizontal blade sweep into the next service (alternating direction), 0.45 s before its start
+  const nx = cur + 1, ts = SB + nx * SD - 0.45;
+  if (nx < 5 && t >= ts) {
+    const p = io((t - ts) / 0.45), dirR = nx % 2 == 1, x = dirR ? lerp(-30, W + 30, p) : lerp(W + 30, -30, p);
+    const clip = dirR ? `inset(0 ${(W - x).toFixed(1)}px 0 0)` : `inset(0 0 0 ${x.toFixed(1)}px)`;
+    h += `<div class="L" style="clip-path:${clip}">${svcScene(nx, t)}</div>` + blade(x, 960, 24, 2100, 0);
+  }
+  const shown = cl(Math.floor((t - SB + 0.225) / SD), 0, 4);
+  h += `<div class="ab caps" style="left:0;right:0;top:330px;text-align:center;opacity:${out((t - 8.1) / .3).toFixed(3)}">UNSERE LEISTUNGEN</div>`;
+  h += `<div class="ab" style="left:0;right:0;top:390px;text-align:center;font:600 32px Inter;letter-spacing:.14em;color:rgba(244,239,230,.5)">0${shown + 1} / 05</div>`;
+  h += '</div>';
+  if (t < 8.2 && t > 7.7) h += blade(540, wp * (H + 26) - 13, 1120, 26, 0, 1, '#F4EFE6');
+  return h;
+}
 
-  // ---------- L4 end card
-  $('end').style.clipPath = `inset(${100 - ep * 100}% 0 0 0)`;
-  rise($('e0'), 9.42, t, HEAVY); rise($('e1'), 9.7, t); rise($('e2'), 10.2, t);
-  const lp = sp(t - 9.95, ...SNAP); $('eLine').style.transform = `scaleX(${lp})`;
-  const cp = sp(t - 10.55, ...SNAP), cta = $('cta');
-  cta.style.opacity = cl(cp * 1.4); cta.style.transform = `translateY(${(1 - cp) * 40}px) scale(${0.92 + 0.08 * cp})`;
-  rise($('e3'), 10.85, t);
-  $('endIn').style.transform = `scale(${1 + 0.03 * io((t - 9.4) / 2.6)})`;
-  $('hud').textContent = '';
+// ===================== S5 Warum KEMET (20.1 - 24.5) =====================
+const WHY = [['Ein Ansprechpartner.', ''], ['Klare Abläufe.', ''], ['Nachvollziehbare', 'Ergebnisse.']];
+function S5(t) {
+  const enter = io((t - 20.05) / 0.5);
+  let h = `<div class="L" style="background:${NAVY};transform:translateY(${((1 - enter) * H).toFixed(1)}px)">`;
+  h += `<div class="ab caps" style="left:0;right:0;top:470px;text-align:center;opacity:${out((t - 20.5) / .3).toFixed(3)}">WARUM KEMET</div>`;
+  WHY.forEach(([a, b], k) => {
+    const t0 = 20.75 + 0.85 * k, y = 640 + k * 220;
+    const p = sp(t - t0, ...SNAP);
+    h += `<div class="ab" style="left:120px;top:${y}px;width:110px;height:110px;border-radius:50%;border:5px solid ${G};transform:scale(${(0.6 + 0.4 * p).toFixed(3)});opacity:${cl(p * 1.5).toFixed(3)}">${svgOpen(100, 100, '0 0 24 24', 2.2)}<path pathLength="1" d="M7 12.5l3.2 3.2L17 9" style="${draw(t0 + 0.1, t, .35)}"/></svg></div>`;
+    h += `<div class="ab" style="left:270px;top:${y + (b ? -18 : 14)}px;overflow:hidden;line-height:1.15;padding-bottom:.08em"><div class="h" style="font-size:66px;${rise(t0 + 0.05, t)}">${a}${b ? '<br>' + b : ''}</div></div>`;
+  });
+  h += '</div>';
+  return `<div class="L" style="transform:scale(${(1 + 0.025 * io((t - 20.5) / 4)).toFixed(4)})">${h}</div>`;
+}
+
+// ===================== S6 end card (24.0 - 30) =====================
+function S6(t) {
+  const ep = io((t - 24.0) / 0.45);
+  let h = `<div class="L" style="background:${NAVY};clip-path:inset(${(100 - ep * 100).toFixed(2)}% 0 0 0)"><div class="L" style="transform:scale(${(1 + 0.04 * io((t - 24.4) / 5.6)).toFixed(4)})">`;
+  h += line(620, 196, 'KEMET', 24.42, t, `letter-spacing:.06em;color:${G}`, HEAVY);
+  h += line(875, 52, 'Gebäudereinigung Jena', 24.72, t, `font:600 52px Manrope`);
+  h += `<div class="ab" style="left:440px;width:200px;top:990px;height:5px;background:${G};border-radius:3px;transform:scaleX(${sp(t - 24.95, ...SNAP).toFixed(3)})"></div>`;
+  h += line(1040, 44, 'Persönlich. Zuverlässig. Sauber.', 25.2, t, `font:500 44px Inter;color:rgba(244,239,230,.82)`);
+  const cp = sp(t - 25.6, ...SNAP);
+  const sh = (t - 27.0) / 0.7;
+  h += `<div class="ab" style="left:220px;width:640px;top:1225px;height:126px;border-radius:63px;background:${G};color:${NAVY};display:flex;align-items:center;justify-content:center;font:800 52px Manrope;overflow:hidden;opacity:${cl(cp * 1.4).toFixed(3)};transform:translateY(${((1 - cp) * 40).toFixed(1)}px) scale(${(0.92 + 0.08 * cp).toFixed(4)})">Angebot anfragen
+        ${sh > 0 && sh < 1 ? `<div style="position:absolute;top:-40px;left:${(-160 + 960 * io(sh)).toFixed(1)}px;width:90px;height:220px;transform:rotate(20deg);background:linear-gradient(90deg,rgba(255,250,235,0),rgba(255,250,235,.55),rgba(255,250,235,0))"></div>` : ''}</div>`;
+  h += line(1385, 52, 'kemetservices.de', 25.9, t, `font:600 52px Inter;color:${INK}`);
+  h += '</div></div>';
+  if (t >= 24.0 && t < 24.47) h += blade(540, H - ep * (H + 26) + 13, 1120, 26);
+  return h;
+}
+
+// ===================== seek =====================
+const stage = document.getElementById('stage');
+window.seek = (t) => {
+  let h = '';
+  if (t < 3.15) h += S1(t);
+  if (t >= 2.6 && t < 6.4) h += S2(t);
+  if (t >= 6.0 && t < 8.2) h += S3(t);
+  if (t >= 7.7 && t < 20.6) h += S4(t);
+  if (t >= 20.05 && t < 24.5) h += S5(t);
+  if (t >= 24.0) h += S6(t);
+  stage.innerHTML = h;
 };
 // preview controls (never used by the render)
-let playing = false, t0 = 0, tc = 0;
-function loop(ts) { if (!playing) return; tc = (ts - t0) / 1000; if (tc >= T) { tc = T - 1e-3; playing = false; } seek(tc); $('hud').textContent = tc.toFixed(2) + 's'; requestAnimationFrame(loop); }
+let playing = false, t0 = 0, tc = 0; const hud = document.getElementById('hud');
+function loop(ts) { if (!playing) return; tc = (ts - t0) / 1000; if (tc >= T) { tc = T - 1e-3; playing = false; } seek(tc); hud.textContent = tc.toFixed(2) + 's'; requestAnimationFrame(loop); }
 addEventListener('keydown', e => {
   if (e.code === 'Space') { playing = !playing; if (playing) { t0 = performance.now() - tc * 1000; requestAnimationFrame(loop); } }
   if (e.key === 'r') { tc = 0; t0 = performance.now(); playing = true; requestAnimationFrame(loop); }
-  if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { playing = false; tc = cl(tc + (e.key === 'ArrowRight' ? 1 : -1) / 60, 0, T); seek(tc); $('hud').textContent = tc.toFixed(3) + 's'; }
+  if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { playing = false; tc = cl(tc + (e.key === 'ArrowRight' ? 1 : -1) / 60, 0, T); seek(tc); hud.textContent = tc.toFixed(3) + 's'; }
 });
 (async () => { await document.fonts.load('800 80px Manrope'); await document.fonts.load('500 40px Inter'); await document.fonts.ready; seek(0); window.ready = true; })();
-</script>
-</body></html>
+</script></body></html>

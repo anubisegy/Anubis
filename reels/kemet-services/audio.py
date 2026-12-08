@@ -1,4 +1,4 @@
-"""KEMET reel soundtrack (12 s): Mixkit #129 (120 BPM) from 13.59 s so its drop (16.09 s) lands on the gold flood at 2.5 s.
+"""KEMET reel v2 soundtrack (30 s): Mixkit #129 (120 BPM) from 10.09 s so its drop (16.09 s) lands on the gold flood at 6.0 s.
 SFX synthesized in code on the same timeline, fade the last 0.8 s, two-pass loudnorm to -14 LUFS."""
 import json, subprocess
 from pathlib import Path
@@ -6,8 +6,8 @@ import numpy as np
 import imageio_ffmpeg
 
 HERE = Path(__file__).parent
-FF, SR, T = imageio_ffmpeg.get_ffmpeg_exe(), 48000, 12.0
-N = int(round(T * SR)); START = 16.09 - 2.5
+FF, SR, T = imageio_ffmpeg.get_ffmpeg_exe(), 48000, 30.0
+N = int(round(T * SR)); START = 16.09 - 6.0
 
 
 def load(p):
@@ -37,18 +37,28 @@ def thump(dur=.35):
     n = int(dur * SR); t = np.arange(n) / SR
     return np.sin(2 * np.pi * (90 * t - 60 * t * t)) * env(n, .003, .09)
 
-EV = [(0.05, pop(), .10)]
-EV += [(0.5 + i * .5, tick(), .10) for i in range(3)]            # hook words
-EV += [(2.0, whoosh(.45), .05), (2.5, thump(), .35)]               # dot -> flood on the drop
-EV += [(3.7, whoosh(.5), .07)]                                     # navy wipe
-EV += [(4.0 + i, tick(1400), .09) for i in range(5)]               # one tick per service
-EV += [(8.95, whoosh(.5), .07), (9.45, thump(), .25), (10.55, pop(), .10)]  # end sweep, KEMET, CTA
+def chime(f=2400, dur=.5):
+    n = int(dur * SR); t = np.arange(n) / SR
+    return (np.sin(2 * np.pi * f * t) + .5 * np.sin(2 * np.pi * f * 1.5 * t)) * env(n, .002, .12)
+
+EV = [(0.45, whoosh(.9), .09), (1.62, tick(), .08)]                  # hook squeegee, "Das ist unser Job."
+EV += [(2.6, whoosh(.5), .05)] + [(3.44 + i * .5, tick(), .10) for i in range(3)]   # scroll, tagline words
+EV += [(5.5, whoosh(.5), .04), (6.0, thump(), .35)]                 # anticipation -> flood on the drop
+EV += [(7.72, whoosh(.5), .07)]                                     # navy wipe
+EV += [(8.0 + 2.5 * k - 0.45, whoosh(.45), .06) for k in range(1, 5)]   # blade between services
+EV += [(8.45, thump(.25), .12), (9.0, pop(), .06)]                  # door opens, check-in pill
+EV += [(10.5 + .35 + .075 * d, tick(1600), .05) for d in range(6)]  # desks cleaned
+EV += [(13.0 + .9 + .12 * k, tick(2000), .05) for k in range(5)]    # windows light up
+EV += [(15.5 + .3, whoosh(1.0), .07), (15.5 + 1.45, chime(3000, .4), .04)]  # squeegee + glint
+EV += [(18.0 + .85, chime(), .07)]                                  # sparkle
+EV += [(20.05, whoosh(.5), .05)] + [(20.75 + .85 * k, pop(), .08) for k in range(3)]  # Warum checks
+EV += [(24.0, whoosh(.5), .07), (24.42, thump(), .25), (25.6, pop(), .09), (27.0, chime(2600, .4), .035)]
 for t, s, gain in EV:
     s = s / (np.abs(s).max() + 1e-9) * gain
     i0 = int(round(t * SR)) - int(np.abs(s).argmax())             # land the peak on t
     lo, hi = max(0, i0), min(N, i0 + len(s))
     if hi > lo: mix[lo:hi] += s[lo - i0:hi - i0, None]
-f0 = int(11.2 * SR); mix[f0:] *= np.linspace(1, 0, N - f0)[:, None] ** 1.3
+f0 = int(28.6 * SR); mix[f0:] *= np.linspace(1, 0, N - f0)[:, None] ** 1.3
 rawp = HERE / "out/raw.wav"; rawp.parent.mkdir(exist_ok=True)
 subprocess.run([FF, "-v", "error", "-y", "-f", "f32le", "-ar", str(SR), "-ac", "2", "-i", "-", str(rawp)], input=mix.astype(np.float32).tobytes(), check=True)
 m = subprocess.run([FF, "-hide_banner", "-i", str(rawp), "-af", "loudnorm=I=-14:TP=-1:LRA=11:print_format=json", "-f", "null", "-"], capture_output=True, text=True).stderr

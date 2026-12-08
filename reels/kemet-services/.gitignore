@@ -5,3 +5,4 @@ probe/
 out_full.log
 __pycache__/
 assets/audio/*.mp3
+c*.log
