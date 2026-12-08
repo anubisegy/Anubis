@@ -1,0 +1,7 @@
+out/
+sub/
+sub_draft/
+probe/
+out_full.log
+__pycache__/
+assets/audio/*.mp3
